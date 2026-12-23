@@ -1,0 +1,23 @@
+#!/system/bin/sh
+# nightshift: look at the scheduler from a shell or another package's script.
+#   nightshift status    the car, the next wake, every job and when it runs next
+#   nightshift log       what it did
+#   nightshift check     what this head unit answers (changes nothing)
+#   nightshift add PACKAGE NAME FILE     nightshift remove PACKAGE NAME
+export PATH=/data/nemesis/bin:/sbin:/vendor/bin:/system/sbin:/system/bin:/system/xbin:$PATH
+HOME_DIR=${NS_HOME:-/data/nemesis/apps/nightshift}
+STATE=${NS_STATE:-/data/nemesis/state/nightshift}
+plain() { case "$1" in ''|.*|-*|*[!A-Za-z0-9._-]*) echo "nightshift: bad name: $1" >&2; exit 2 ;; esac; }
+java() { CLASSPATH=$HOME_DIR/bin/nightshift.jar app_process /system/bin com.nemesis.nightshift.Main "$@"; }
+case "$1" in
+    status) cat "$STATE/status" 2>/dev/null || echo "not running yet" ;;
+    log) for f in "$STATE/nightshift.log.1" "$STATE/nightshift.log"; do [ -f "$f" ] && cat "$f"; done; exit 0 ;;
+    check|release) java "$1" ;;
+    add)
+        plain "$2"; plain "$3"
+        [ -f "$4" ] || { echo "nightshift: no file: $4" >&2; exit 2; }
+        mkdir -p "$STATE/jobs/$2" || exit 1
+        cat "$4" > "$STATE/jobs/$2/$3.new" && mv "$STATE/jobs/$2/$3.new" "$STATE/jobs/$2/$3.job" ;;
+    remove) plain "$2"; plain "$3"; rm -f "$STATE/jobs/$2/$3.job" ;;
+    *) echo "nightshift status | log | check | add PACKAGE NAME FILE | remove PACKAGE NAME"; exit 2 ;;
+esac

@@ -1,0 +1,9 @@
+# Nightshift's limits (read again every few seconds)
+# wakes by the timer a day (0: never wakes the car, 24 at most)
+wakes_per_day=6
+# minutes between two wakes (15 at least)
+gap=30
+# no wakes with the 12 V battery under this % until the car has been on (50 at least)
+min_12v=60
+# no wakes once the car hasn't been on for this many days (30 at most)
+idle_days=7

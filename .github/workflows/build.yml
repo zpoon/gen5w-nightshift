@@ -1,0 +1,40 @@
+name: Build
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+  release: { types: [published] }
+permissions:
+  contents: write   # only used to attach files to a release
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '17' }
+      - name: Android build-tools and platform 19, mksh
+        run: |
+          S="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$S" --licenses > /dev/null || true
+          "$S" "build-tools;34.0.0" "platforms;android-19" > /dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq mksh
+      - name: Test
+        run: |
+          for f in package/scripts/*.sh package/svc/*.sh package/bin/nightshift examples/hello/scripts/*.sh; do sh -n "$f"; mksh -n "$f"; done
+          sh tests/run.sh
+          sh tests/test_cli.sh
+          NS_SH=mksh sh tests/test_cli.sh
+      - name: Build
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          # a release tagged v<VERSION> is that version; anything else gets the run number added
+          if [ "$TAG" != "v$(cat VERSION)" ]; then export NS_SUFFIX=".$GITHUB_RUN_NUMBER"; fi
+          ANDROID_SDK="$ANDROID_SDK_ROOT" sh tools/build.sh
+          ( cd dist && sha256sum *.zip > SHA256SUMS )
+      - uses: actions/upload-artifact@v5
+        with: { name: nightshift, path: dist/ }
+      - if: github.event_name == 'release'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/* --clobber

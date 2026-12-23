@@ -1,0 +1,4 @@
+# every night at 3:00, for at most 2 minutes
+at=03:00
+max=2
+run=/data/nemesis/apps/nightshift.hello/scripts/night.sh

@@ -1,0 +1,19 @@
+[nemesis]
+version=1.1
+id=nightshift
+name=Nightshift
+type=service
+package-version=0.0.0
+short-desc=Wakes the head unit for other packages' jobs while parked
+detailed-desc=A shared scheduler for other packages: it wakes the head unit at set times while the car is off, runs their jobs and lets it switch off again. Limits wakes a day and stops when the 12 V battery is low. Does nothing by itself.
+repository=https://github.com/zpoon/gen5w-nightshift
+preinstall=scripts/pre.sh
+postinstall=scripts/post.sh
+preuninstall=scripts/preun.sh
+
+[service.0]
+name=nightshift
+kind=sh
+path=svc/nightshift.sh
+uid=root
+mode=restart
