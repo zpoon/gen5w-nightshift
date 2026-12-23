@@ -21,7 +21,7 @@ public final class Main implements Shift.World {
     private static final int STEP = 10000;
     private final File state = new File("/data/nemesis/state/nightshift"), logs = new File("/data/nemesis/logs/nightshift/jobs");
     private final File data = new File("/data/data");
-    private final Jobs jobs = new Jobs(new File("/data/nemesis/apps"), state, data);
+    private final Jobs jobs = new Jobs(new File("/data/nemesis/apps"), new File("/data/hmgapi/mods"), state, data);
     private final Map<String, Process> running = new HashMap<String, Process>();
     private Shift shift;
     private List<Job> seen = new ArrayList<Job>();
@@ -251,6 +251,7 @@ public final class Main implements Shift.World {
         try {
             FileOutputStream o = new FileOutputStream(t);
             try { o.write(b); o.flush(); o.getFD().sync(); } finally { o.close(); }
+            if (!f.getName().equals("state")) t.setReadable(true, false);   // apps may show the status
             if (!t.renameTo(f)) throw new IOException("rename");
         } catch (IOException e) {
             System.out.println("can't write " + f + ": " + e);
@@ -270,6 +271,7 @@ public final class Main implements Shift.World {
         try {
             FileOutputStream o = new FileOutputStream(l, true);
             try { o.write((line + "\n").getBytes()); o.getFD().sync(); } finally { o.close(); }
+            l.setReadable(true, false);   // for an app's own export: job names and times, nothing else
         } catch (IOException e) {
             System.out.println(line);
         }

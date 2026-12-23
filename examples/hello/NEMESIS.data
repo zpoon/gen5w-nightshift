@@ -5,4 +5,4 @@ name=Nightshift hello
 type=service
 package-version=0.1
 short-desc=Example: notes the time and 12 V level at 3 AM
-depends=nightshift@>=0.1
+depends=nightshift@>=0.1.1

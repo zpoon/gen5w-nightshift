@@ -30,7 +30,8 @@ public class ShiftTest {
         public void keepPower(boolean on) { held = on; }
         public List<Job> jobs() { List<Job> l = new ArrayList<Job>(); for (Map.Entry<String, String[]> e : files.entrySet()) { String[] p = e.getKey().split("/"); l.add(Job.parse(p[0], e.getValue()[0], p[1], e.getValue()[1])); } return l; }
         public void start(Job j) { run.put(j.id, t); ran.add(j.id + "@" + fmt(t)); }
-        public boolean ended(Job j) { return t - run.get(j.id) >= jobMinutes * 60000L; }
+        String[] then;   // an app's next job, written as it ends
+        public boolean ended(Job j) { boolean e = t - run.get(j.id) >= jobMinutes * 60000L; if (e && then != null) { files.put(j.id, then); then = null; } return e; }
         public void stop(Job j) { run.remove(j.id); ran.add("stop " + j.id); }
         public void save(Properties p) { saved = new Properties(); saved.putAll(p); }
         public void log(String l) { log.add(fmt(t) + " " + l); }
@@ -64,7 +65,7 @@ public class ShiftTest {
         bad(null, "at=25:00\n" + RUN, "not a time"); bad(null, "at=7:00\nevery=60\n" + RUN, "one of at"); bad(null, RUN, "one of at");
         bad(null, "every=20\n" + RUN, "at least 60"); bad(null, "at=7:00\n", "one of run"); bad(null, "at=7:00\nrun=/system/bin/reboot\n", "run must be");
         bad(null, "at=7:00\nrun=/data/nemesis/apps/p/../q/x.sh\n", "run must be"); bad(null, "at=7:00\nrun=/data/nemesis/apps/p/x.sh;reboot\n", "run must be");
-        bad(null, "at=7:00\nmax=60\n" + RUN, "max must be"); bad(null, "at=7:00\ntime=8\n" + RUN, "unknown key"); bad(null, "every=x\n" + RUN, "number");
+        bad(null, "at=7:00\nmax=41\n" + RUN, "max must be"); ok(Job.parse("p", null, "j", "at=7:00\nmax=40\n" + RUN).error == null, "40 minutes"); bad(null, "at=7:00\ntime=8\n" + RUN, "unknown key"); bad(null, "every=x\n" + RUN, "number");
         bad("com.x.y", "at=7:00\n" + RUN, "can't run a script"); bad("com.x.y", "at=7:00\nbroadcast=com.other/.R\n", "only call that app");
         bad("com.x.y", "at=7:00\nbroadcast=com.x.y.z/.R\n", "only call that app"); bad(null, "at=7:00\nat=8:00\n" + RUN, "twice"); bad(null, "at=7:00\ndays=89\n" + RUN, "days");
         ok(Job.parse("p", null, "../x", "at=7:00\n" + RUN).error != null, "a bad name");
@@ -84,6 +85,14 @@ public class ShiftTest {
         c.go(at(31, 12, 0));
         ok(count(c.ran, "p/am@") == 5 && !c.timer, "stops after a week without the car: " + c.ran);
         c.ign(true); c.go(at(31, 12, 30)); c.ign(false); c.go(at(31, 12, 40)); ok(c.timer, "and starts again once it has been on");
+
+        c = new Car(at(22, 17, 0)); c.job("p/u", "at=07:00\nunused=yes\n" + RUN); c.job("p/n", "at=12:00\n" + RUN); c.go(at(22, 17, 5)); c.ign(false); c.go(at(31, 23, 0));
+        ok(count(c.ran, "p/u@") == 9 && count(c.ran, "p/n@") == 7, "unused=yes goes on, the other stops: " + c.ran);
+        // an app's job, moved on to its next time only once it's done
+        c = new Car(at(22, 17, 0)); c.jobMinutes = 33; String call = "broadcast=com.x.y/.R\nmax=40\nlate=20\nunused=yes\n";
+        c.files.put("p/app.c", new String[] { "com.x.y", "once=" + at(22, 20, 0) / 1000 + "\n" + call }); c.then = new String[] { "com.x.y", "once=" + at(23, 7, 30) / 1000 + "\n" + call }; c.go(at(22, 17, 5)); c.ign(false); c.go(at(22, 20, 30));
+        ok(c.up && c.held, "kept on for all of a long run"); c.go(at(23, 9, 0));
+        ok(count(c.ran, "p/app.c@") == 2 && !c.up && c.ran.get(1).contains("@23 07:3"), "and again at its next time: " + c.ran);
 
         // the timer comes late, a job skipped when far too late
         c = new Car(at(22, 17, 0)); c.lag = 240; c.job("p/a", "at=20:00\n" + RUN); c.go(at(22, 17, 5)); c.ign(false); c.go(at(22, 21, 0));
@@ -113,7 +122,7 @@ public class ShiftTest {
         ok(c.ran.contains("stop p/a") && !c.held && !c.up, "stopped after its time: " + c.ran);
         // many long ones in a row: 30 min in all
         c = new Car(at(22, 17, 0)); c.jobMinutes = 999; for (int i = 0; i < 6; i++) c.job("p/" + i, "at=20:" + i + "5\nmax=20\n" + RUN);
-        c.go(at(22, 17, 5)); c.ign(false); int before = c.upMinutes; c.go(at(22, 21, 30)); ok(c.upMinutes - before < 80, "held 30 min per start: " + (c.upMinutes - before));
+        c.go(at(22, 17, 5)); c.ign(false); int before = c.upMinutes; c.go(at(22, 21, 30)); ok(c.upMinutes - before < 95, "held 45 min per start: " + (c.upMinutes - before));
 
         // removed: the timer goes with the last job; not ours, not touched
         c = new Car(at(22, 17, 0)); c.job("p/a", "at=20:00\n" + RUN); c.go(at(22, 17, 5)); c.ign(false); c.go(at(22, 17, 7)); ok(c.timer, "armed");

@@ -8,7 +8,7 @@ It does nothing by itself: install it because another package needs it, or write
 
 ## For package makers
 
-Add `depends=nightshift@>=0.1` and one small file:
+Add `depends=nightshift@>=0.1.1` and one small file:
 
 ```ini
 at=07:00
@@ -27,9 +27,9 @@ Every wake is a full start of the head unit. The limits are in `/data/nemesis/st
 | `wakes_per_day` | 6 (one more now and then, when tomorrow's first job is over 15 hours away) |
 | `gap` | 30 minutes between wakes |
 | `min_12v` | no wakes under 60 % until the car has been on |
-| `idle_days` | no wakes once the car hasn't been on for 7 days |
+| `idle_days` | no wakes once the car hasn't been on for 7 days, except for jobs that pause by themselves |
 
-A job gets 20 minutes at most, and Nightshift keeps the head unit on for 30 minutes at most per start. Some cars don't report the 12 V level; there the other limits still hold.
+A job gets 40 minutes at most, and Nightshift keeps the head unit on for 45 minutes at most per start. Some cars don't report the 12 V level; there the other limits still hold.
 
 ## Looking at it
 

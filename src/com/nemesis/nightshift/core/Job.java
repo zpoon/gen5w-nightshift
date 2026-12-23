@@ -10,7 +10,7 @@ import java.util.TimeZone;
  * that isn't understood makes the whole job invalid, with the reason, rather than half right.
  */
 public final class Job {
-    public static final int MIN_EVERY = 15, MIN_EVERY_WAKE = 60, MAX_RUN = 20;   // minutes
+    public static final int MIN_EVERY = 15, MIN_EVERY_WAKE = 60, MAX_RUN = 40;   // minutes
 
     public String id = "";                       // package/name
     public String pkg = "";                      // the NEMESIS package it belongs to
@@ -21,6 +21,7 @@ public final class Job {
     public long once;                            // ms; 0: none
     public boolean wake = true;                  // may wake the head unit; false: only when it's up anyway
     public boolean low12v;                       // true: also with a low 12 V battery
+    public boolean unused;                       // true: also once the car has stood for idle_days
     public int max = 5;                          // minutes it may take
     public int late = 60;                        // minutes: missed by more than this, it's skipped
     public String run, broadcast;
@@ -57,6 +58,7 @@ public final class Job {
             else if (n.equals("once")) once = Long.parseLong(v) * 1000L;
             else if (n.equals("wake")) wake = yes(v, n);
             else if (n.equals("low12v")) low12v = yes(v, n);
+            else if (n.equals("unused")) unused = yes(v, n);
             else if (n.equals("max")) max = number(v, 1, MAX_RUN, n);
             else if (n.equals("late")) late = number(v, 1, 1440, n);
             else if (n.equals("run")) run = v;

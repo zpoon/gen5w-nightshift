@@ -15,32 +15,42 @@ import java.util.List;
  * - /data/nemesis/state/nightshift/jobs/PACKAGE/: written by a package's scripts, as root
  * - /data/data/APP/files/nightshift/: written by the app a package names in nightshift/app. An
  *   app isn't root, so its jobs can only call that same app back.
+ * An HMG-API mod can name its app the same way: /data/hmgapi/mods/MOD/nightshift/app.
  */
 final class Jobs {
     static final int MAX_EACH = 8, MAX_BYTES = 4096;
-    final File apps, state, data;
+    final File apps, mods, state, data;
 
-    Jobs(File apps, File state, File data) { this.apps = apps; this.state = state; this.data = data; }
+    Jobs(File apps, File mods, File state, File data) { this.apps = apps; this.mods = mods; this.state = state; this.data = data; }
 
     List<Job> read() {
         List<Job> r = new ArrayList<Job>();
         String[] pkgs = apps.list();
-        if (pkgs == null) return r;
+        if (pkgs == null) pkgs = new String[0];
         Arrays.sort(pkgs);
         for (String pkg : pkgs) {
             if (!pkg.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}") || !new File(apps, pkg).isDirectory()) continue;
             List<Job> mine = new ArrayList<Job>();
             from(new File(apps, pkg + "/nightshift"), pkg, null, "", mine);
             from(new File(state, "jobs/" + pkg), pkg, null, "", mine);
-            String app = app(pkg);
+            String app = app(new File(apps, pkg));
             if (app != null) from(new File(data, app + "/files/nightshift"), pkg, app, "app.", mine);
             r.addAll(mine);
+        }
+        String[] m = mods.list();
+        if (m == null) return r;
+        Arrays.sort(m);
+        for (String mod : m) {   // only its app's own jobs: HMG-API's mods don't run scripts through us
+            File d = new File(mods, mod);
+            if (!mod.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,63}") || new File(d, ".disabled").exists() || Arrays.asList(pkgs).contains(mod)) continue;
+            String app = app(d);
+            if (app != null) from(new File(data, app + "/files/nightshift"), mod, app, "app.", r);
         }
         return r;
     }
 
-    private String app(String pkg) {
-        String a = text(new File(apps, pkg + "/nightshift/app"));
+    private static String app(File pkg) {
+        String a = text(new File(pkg, "nightshift/app"));
         a = a == null ? "" : a.trim();
         return a.matches("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+") ? a : null;
     }

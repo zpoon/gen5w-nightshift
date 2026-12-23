@@ -18,9 +18,11 @@ public class JobsTest {
         put(data.resolve("com.other/files/nightshift/y.job"), call);                             // nobody named it
         put(r.resolve("secret"), "password"); Files.createSymbolicLink(data.resolve("com.my.app/files/nightshift/link.job"), r.resolve("secret"));
         put(data.resolve("com.my.app/files/nightshift/big.job"), new String(new char[5000]).replace('\0', '#'));
+        put(r.resolve("mods/m1/nightshift/app"), "com.mod.app"); put(data.resolve("com.mod.app/files/nightshift/z.job"), call.replace("my", "mod"));
+        put(r.resolve("mods/m2/nightshift/app"), "com.off.app"); put(r.resolve("mods/m2/.disabled"), ""); put(data.resolve("com.off.app/files/nightshift/z.job"), call.replace("my", "off"));
         List<String> got = new ArrayList<String>();
-        for (Job j : new Jobs(apps.toFile(), st.toFile(), data.toFile()).read()) got.add(j.id + (j.error == null ? "" : "!"));
-        ok(got.equals(Arrays.asList("one/a", "one/b", "two/app.evil!", "two/app.x")), "got " + got);
+        for (Job j : new Jobs(apps.toFile(), r.resolve("mods").toFile(), st.toFile(), data.toFile()).read()) got.add(j.id + (j.error == null ? "" : "!"));
+        ok(got.equals(Arrays.asList("one/a", "one/b", "two/app.evil!", "two/app.x", "m1/app.z")), "got " + got);
         System.out.println("jobs ok");
     }
 }

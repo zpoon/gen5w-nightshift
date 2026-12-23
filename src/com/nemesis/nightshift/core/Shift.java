@@ -20,7 +20,7 @@ import java.util.TimeZone;
 public final class Shift {
     public static final int LEAD = 3, WAKE_MAX = 15 * 60;       // minutes
     public static final int TIMER_BOOT = 18;                    // MICOM's reason: our timer
-    static final int HOLD_MAX = 30;                             // minutes kept up in one go
+    static final int HOLD_MAX = 45;                             // minutes kept up in one go
     static final long MIN = 60000L, CLOCK_SET = 1577836800000L; // before 2020: the clock isn't set yet
 
     public interface World {
@@ -117,6 +117,7 @@ public final class Shift {
             holdSpent = false;
             if (num("low") > 0 || now - num("used") > 10 * MIN) { set("low", 0); set("used", now); w.save(state); }
         }
+        finish(null);   // before the jobs are read: an app writes its next time first, then that it's done
         List<Job> jobs = new ArrayList<Job>();
         Set<String> ids = new HashSet<String>();
         for (Job j : w.jobs()) {
@@ -177,9 +178,9 @@ public final class Shift {
     private void finish(Set<String> ids) {
         for (Running r : new ArrayList<Running>(running.values())) {
             String how = null;
-            if (w.ended(r.job)) how = "done";
-            else if (w.uptime() - r.since > r.job.max * MIN) how = "stopped after " + r.job.max + " min";
-            else if (!ids.contains(r.job.id)) how = "stopped, the job is gone";
+            if (ids == null && w.ended(r.job)) how = "done";
+            else if (ids == null && w.uptime() - r.since > r.job.max * MIN) how = "stopped after " + r.job.max + " min";
+            else if (ids != null && !ids.contains(r.job.id)) how = "stopped, the job is gone";
             if (how == null) continue;
             if (!how.equals("done")) w.stop(r.job);
             running.remove(r.job.id);
@@ -231,16 +232,17 @@ public final class Shift {
         stopped = null;
         if (num("wakes") >= limits.wakesPerDay) from = midnight(now, 1) + (LEAD + 2) * MIN;   // so the early start is tomorrow's too
         if (num("lastWake") > 0) from = Math.max(from, num("lastWake") + limits.gap * MIN);
+        boolean idle = limits.idleDays > 0 && now - num("used") > limits.idleDays * 1440L * MIN;
         if (armedAt < 0 || w.uptime() - armedAt >= MIN) low();
         long next = 0;
         for (Job j : jobs) {
-            if (!j.wake || (num("low") == 1 && !j.low12v)) continue;
+            if (!j.wake || (num("low") == 1 && !j.low12v) || (idle && !j.unused)) continue;
             long last = num("last." + j.id), n = j.next(now, last, tz);
             if (n > 0 && n < from) n = j.every > 0 || from - n < j.late * MIN ? from + 1 : j.next(from, last, tz);   // pushed back by a limit
             if (n > 0 && (next == 0 || n < next)) next = n;
         }
         if (num("low") == 1 && next == 0) stopped = "the 12 V battery is low";
-        if (limits.idleDays > 0 && now - num("used") > limits.idleDays * 1440L * MIN) { next = 0; stopped = "the car hasn't been on for " + limits.idleDays + " days"; }
+        if (idle && next == 0) stopped = "the car hasn't been on for " + limits.idleDays + " days";
         nextWake = next;
         if (next == 0) { timerOff(); return; }
         try {
